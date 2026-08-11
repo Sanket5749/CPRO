@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>PDF Pro</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+</head>
+
+
+<body class="bg-gray-100 min-h-screen">
+
+    <!-- Header -->
+
+    <header class="bg-indigo-600 text-white">
+
+        <div class="max-w-6xl mx-auto px-6 py-8">
+
+            <h1 class="text-3xl font-bold">
+                PDF Toolkit
+            </h1>
+
+            <p class="text-indigo-100 mt-2">
+                Merge, split and convert your documents easily.
+            </p>
+
+        </div>
+
+    </header>
+
+
+    <!-- Main -->
+
+    <main class="max-w-6xl mx-auto px-6 py-10">
+
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+
+            <!-- Merge -->
+
+            <div class="bg-white rounded-xl shadow p-6">
+
+                <h2 class="text-xl font-bold">
+                    Merge PDFs
+                </h2>
+
+                <p class="text-gray-500 mt-2">
+                    Combine multiple PDF files into one.
+                </p>
+
+                <form
+                    action="/merge"
+                    method="POST"
+                    enctype="multipart/form-data"
+                    class="mt-5"
+                >
+
+                    <input
+                        type="file"
+                        name="files"
+                        accept=".pdf"
+                        multiple
+                        required
+                        class="w-full border rounded-lg p-2"
+                    >
+
+                    <button
+                        class="w-full bg-indigo-600 text-white
+                               py-2 rounded-lg mt-4
+                               hover:bg-indigo-700"
+                    >
+                        Merge PDFs
+                    </button>
+
+                </form>
+
+            </div>
+
+
+            <!-- Split -->
+
+            <div class="bg-white rounded-xl shadow p-6">
+
+                <h2 class="text-xl font-bold">
+                    Split PDF
+                </h2>
+
+                <p class="text-gray-500 mt-2">
+                    Extract a range of pages from a PDF.
+                </p>
+
+                <form
+                    action="/split"
+                    method="POST"
+                    enctype="multipart/form-data"
+                    class="mt-5 space-y-3"
+                >
+
+                    <input
+                        type="file"
+                        name="file"
+                        accept=".pdf"
+                        required
+                        class="w-full border rounded-lg p-2"
+                    >
+
+                    <div class="flex gap-2">
+
+                        <input
+                            type="number"
+                            name="start"
+                            placeholder="Start"
+                            min="1"
+                            required
+                            class="w-1/2 border rounded-lg p-2"
+                        >
+
+                        <input
+                            type="number"
+                            name="end"
+                            placeholder="End"
+                            min="1"
+                            required
+                            class="w-1/2 border rounded-lg p-2"
+                        >
+
+                    </div>
+
+                    <button
+                        class="w-full bg-indigo-600 text-white
+                               py-2 rounded-lg
+                               hover:bg-indigo-700"
+                    >
+                        Split PDF
+                    </button>
+
+                </form>
+
+            </div>
+
+
+            <!-- PDF to Image -->
+
+            <div class="bg-white rounded-xl shadow p-6">
+
+                <h2 class="text-xl font-bold">
+                    PDF → Images
+                </h2>
+
+                <p class="text-gray-500 mt-2">
+                    Convert every PDF page into PNG images.
+                </p>
+
+                <form
+                    action="/pdf-to-image"
+                    method="POST"
+                    enctype="multipart/form-data"
+                    class="mt-5"
+                >
+
+                    <input
+                        type="file"
+                        name="file"
+                        accept=".pdf"
+                        required
+                        class="w-full border rounded-lg p-2"
+                    >
+
+                    <button
+                        class="w-full bg-indigo-600 text-white
+                               py-2 rounded-lg mt-4
+                               hover:bg-indigo-700"
+                    >
+                        Convert
+                    </button>
+
+                </form>
+
+            </div>
+
+
+            <!-- Images to PDF -->
+
+            <div class="bg-white rounded-xl shadow p-6">
+
+                <h2 class="text-xl font-bold">
+                    Images → PDF
+                </h2>
+
+                <p class="text-gray-500 mt-2">
+                    Combine multiple images into one PDF.
+                </p>
+
+                <form
+                    action="/image-to-pdf"
+                    method="POST"
+                    enctype="multipart/form-data"
+                    class="mt-5"
+                >
+
+                    <input
+                        type="file"
+                        name="files"
+                        accept="image/*"
+                        multiple
+                        required
+                        class="w-full border rounded-lg p-2"
+                    >
+
+                    <button
+                        class="w-full bg-indigo-600 text-white
+                               py-2 rounded-lg mt-4
+                               hover:bg-indigo-700"
+                    >
+                        Convert
+                    </button>
+
+                </form>
+
+            </div>
+
+
+            <!-- PDF to DOCX -->
+
+            <div class="bg-white rounded-xl shadow p-6">
+
+                <h2 class="text-xl font-bold">
+                    PDF → DOCX
+                </h2>
+
+                <p class="text-gray-500 mt-2">
+                    Convert a PDF document into Word format.
+                </p>
+
+                <form
+                    action="/pdf-to-docx"
+                    method="POST"
+                    enctype="multipart/form-data"
+                    class="mt-5"
+                >
+
+                    <input
+                        type="file"
+                        name="file"
+                        accept=".pdf"
+                        required
+                        class="w-full border rounded-lg p-2"
+                    >
+
+                    <button
+                        class="w-full bg-indigo-600 text-white
+                               py-2 rounded-lg mt-4
+                               hover:bg-indigo-700"
+                    >
+                        Convert
+                    </button>
+
+                </form>
+
+            </div>
+
+
+            <!-- DOCX to PDF -->
+
+            <div class="bg-white rounded-xl shadow p-6">
+
+                <h2 class="text-xl font-bold">
+                    DOCX → PDF
+                </h2>
+
+                <p class="text-gray-500 mt-2">
+                    Convert Word documents into PDF.
+                </p>
+
+                <form
+                    action="/docx-to-pdf"
+                    method="POST"
+                    enctype="multipart/form-data"
+                    class="mt-5"
+                >
+
+                    <input
+                        type="file"
+                        name="file"
+                        accept=".docx"
+                        required
+                        class="w-full border rounded-lg p-2"
+                    >
+
+                    <button
+                        class="w-full bg-indigo-600 text-white
+                               py-2 rounded-lg mt-4
+                               hover:bg-indigo-700"
+                    >
+                        Convert
+                    </button>
+
+                </form>
+
+            </div>
+        </div>
+
+    </main>
+
+
+    <footer class="text-center text-gray-500 py-8">
+
+        PDF Toolkit · Flask
+
+    </footer>
+
+
+</body>
+
+</html>
