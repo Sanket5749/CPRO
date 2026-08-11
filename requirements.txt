@@ -2,3 +2,4 @@ Flask
 pypdf
 Pillow
 PyMuPDF
+gunicorn
