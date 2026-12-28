@@ -1,11 +1,7 @@
 {% from "macros/forms.html" import upload_card %}
 
-{{ upload_card("DOCX → PDF", "Convert Word documents into PDF.", "/docx-to-pdf", ".docx") }}
 {{ upload_card("TXT → PDF", "Convert a plain text document into PDF.", "/txt-to-pdf", ".txt,text/plain") }}
-{{ upload_card("PDF → TXT", "Extract text from a PDF document.", "/pdf-to-text", ".pdf") }}
 {{ upload_card("DOCX → TXT", "Extract text from a Word document.", "/docx-to-text", ".docx") }}
 {{ upload_card("TXT → DOCX", "Convert plain text into a Word document.", "/txt-to-docx", ".txt,text/plain") }}
-{{ upload_card("PDF → HTML", "Convert PDF pages into an HTML document.", "/pdf-to-html", ".pdf") }}
 {{ upload_card("HTML → PDF", "Render an HTML document as PDF.", "/html-to-pdf", ".html,.htm,text/html") }}
 {{ upload_card("PPTX → PDF", "Convert a PowerPoint presentation into PDF.", "/pptx-to-pdf", ".pptx") }}
-{{ upload_card("PDF → PPTX", "Create a slide deck with one PDF page per slide.", "/pdf-to-pptx", ".pdf") }}
