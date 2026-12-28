@@ -2,7 +2,7 @@ import io
 import zipfile
 
 import pymupdf
-from flask import Blueprint, render_template, request, send_file
+from flask import Blueprint, request, send_file
 from PIL import Image
 from converters import make_text_only_docx_from_pdf
 from pptx import Presentation
@@ -11,128 +11,6 @@ from pypdf import PdfReader, PdfWriter
 
 
 bp = Blueprint("pdf_tools", __name__)
-
-
-@bp.route("/pdf-editor")
-def pdf_editor():
-    return render_template("pdf_editor.html")
-
-
-@bp.route("/save-pdf", methods=["POST"])
-def save_pdf():
-    file = request.files.get("file")
-    edits_json = request.form.get("edits")
-    if not file:
-        return "No PDF file selected", 400
-    if not edits_json:
-        return "No edit data provided", 400
-
-    try:
-        import json
-
-        edits = json.loads(edits_json)
-        pdf = pymupdf.open(stream=file.read(), filetype="pdf")
-
-        for page_edit in edits.get("pages", []):
-            page_index = int(page_edit["index"])
-            if page_index < 0 or page_index >= len(pdf):
-                continue
-            page = pdf[page_index]
-            page_rect = page.rect
-
-            for annotation in page_edit.get("annotations", []):
-                kind = annotation.get("type")
-                canvas_width = max(float(annotation.get("canvasWidth", 1)), 1)
-                canvas_height = max(float(annotation.get("canvasHeight", 1)), 1)
-                scale_x = page_rect.width / canvas_width
-                scale_y = page_rect.height / canvas_height
-
-                if kind == "text":
-                    x = float(annotation["x"]) * scale_x
-                    y = float(annotation["y"]) * scale_y
-                    font_size = max(float(annotation.get("size", 18)) * scale_y, 1)
-                    page.insert_text(
-                        pymupdf.Point(x, y),
-                        str(annotation["text"]),
-                        fontsize=font_size,
-                        color=_hex_to_rgb(annotation.get("color", "#111827")),
-                    )
-                elif kind == "rect":
-                    rect = pymupdf.Rect(
-                        float(annotation["x1"]) * scale_x,
-                        float(annotation["y1"]) * scale_y,
-                        float(annotation["x2"]) * scale_x,
-                        float(annotation["y2"]) * scale_y,
-                    )
-                    page.draw_rect(
-                        rect,
-                        color=_hex_to_rgb(annotation.get("color", "#ef4444")),
-                        width=max(float(annotation.get("width", 3)) * scale_x, 1),
-                    )
-                elif kind == "highlight":
-                    rect = pymupdf.Rect(
-                        float(annotation["x1"]) * scale_x,
-                        float(annotation["y1"]) * scale_y,
-                        float(annotation["x2"]) * scale_x,
-                        float(annotation["y2"]) * scale_y,
-                    )
-                    page.draw_rect(
-                        rect,
-                        color=_hex_to_rgb(annotation.get("color", "#fde047")),
-                        fill=_hex_to_rgb(annotation.get("color", "#fde047")),
-                        fill_opacity=0.45,
-                        width=0,
-                        overlay=True,
-                    )
-                elif kind == "pen":
-                    points = annotation.get("points", [])
-                    if len(points) >= 2:
-                        pymupdf_points = [
-                            pymupdf.Point(float(point["x"]) * scale_x, float(point["y"]) * scale_y)
-                            for point in points
-                        ]
-                        page.draw_polyline(
-                            pymupdf_points,
-                            color=_hex_to_rgb(annotation.get("color", "#ef4444")),
-                            width=max(float(annotation.get("width", 3)) * scale_x, 1),
-                        )
-
-            rotation = int(page_edit.get("rotation", 0))
-            if rotation:
-                page.set_rotation((page.rotation + rotation) % 360)
-
-        delete_indexes = [
-            int(index) for index in edits.get("delete", [])
-            if 0 <= int(index) < len(pdf)
-        ]
-        if delete_indexes:
-            pdf.delete_pages(delete_indexes)
-
-        if len(pdf) == 0:
-            pdf.close()
-            return "Cannot export a PDF with no pages", 400
-
-        output = io.BytesIO()
-        pdf.save(output)
-        pdf.close()
-        output.seek(0)
-        return send_file(
-            output,
-            as_attachment=True,
-            download_name="edited.pdf",
-            mimetype="application/pdf",
-        )
-    except (ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
-        return f"Invalid PDF edit data: {error}", 400
-    except Exception as error:
-        return f"Error saving PDF: {error}", 500
-
-
-def _hex_to_rgb(value):
-    value = str(value).strip().lstrip("#")
-    if len(value) != 6:
-        return (0, 0, 0)
-    return tuple(int(value[index:index + 2], 16) / 255 for index in (0, 2, 4))
 
 
 @bp.route("/merge", methods=["POST"])
