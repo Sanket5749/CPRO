@@ -1,4 +1,4 @@
-from flask import Blueprint, request, send_file
+from flask import Blueprint, render_template, request, send_file
 
 from media_converters import convert_animated_media
 
@@ -32,16 +32,6 @@ def mp4_to_gif():
     return _convert_upload(".mp4", ".gif", "converted.gif", "image/gif")
 
 
-@bp.route("/mp4-to-sticker", methods=["POST"])
-def mp4_to_sticker():
-    return _convert_upload(".mp4", ".webp", "converted.webp", "image/webp")
-
-
-@bp.route("/gif-to-sticker", methods=["POST"])
-def gif_to_sticker():
-    return _convert_upload(".gif", ".webp", "converted.webp", "image/webp")
-
-
-@bp.route("/sticker-to-gif", methods=["POST"])
-def sticker_to_gif():
-    return _convert_upload(".webp", ".gif", "converted.gif", "image/gif")
+@bp.route("/sticker-editor")
+def sticker_editor():
+    return render_template("sticker_editor.html")

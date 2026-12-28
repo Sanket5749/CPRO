@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <a href="/" class="text-sm text-slate-600 hover:text-slate-900">&larr; All tools</a>
+        <h2 class="text-3xl font-bold mt-2">Sticker Editor</h2>
+    </div>
+    <button id="exportPng" class="bg-slate-600 text-white px-5 py-2 rounded-lg hover:bg-slate-700">Download PNG</button>
+</div>
+
+<div class="grid lg:grid-cols-[250px_minmax(0,1fr)_250px] gap-6">
+    <aside class="bg-white rounded-xl shadow p-5 space-y-5">
+        <div>
+            <label class="block font-semibold mb-2" for="imageInput">Image</label>
+            <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp" class="w-full border rounded-lg p-2 text-sm">
+        </div>
+        <div>
+            <label class="block font-semibold mb-2" for="zoom">Zoom</label>
+            <input id="zoom" type="range" min="10" max="200" value="100" class="w-full">
+        </div>
+        <div>
+            <span class="block font-semibold mb-2">Transform</span>
+            <div class="grid grid-cols-2 gap-2">
+                <button id="rotateLeft" class="border rounded-lg py-2 hover:bg-gray-50">Rotate left</button>
+                <button id="rotateRight" class="border rounded-lg py-2 hover:bg-gray-50">Rotate right</button>
+                <button id="flipHorizontal" class="border rounded-lg py-2 hover:bg-gray-50">Flip H</button>
+                <button id="flipVertical" class="border rounded-lg py-2 hover:bg-gray-50">Flip V</button>
+            </div>
+        </div>
+        <div>
+            <span class="block font-semibold mb-2">Background</span>
+            <div class="grid grid-cols-2 gap-2">
+                <button id="transparentBg" class="border rounded-lg py-2 bg-white">Transparent</button>
+                <button id="whiteBg" class="border rounded-lg py-2">White</button>
+            </div>
+        </div>
+    </aside>
+
+    <section class="bg-white rounded-xl shadow p-6">
+        <div class="flex justify-center items-center min-h-[520px] overflow-hidden rounded-lg" id="canvasWrap" style="background-image: linear-gradient(45deg,#e5e7eb 25%,transparent 25%),linear-gradient(-45deg,#e5e7eb 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e5e7eb 75%),linear-gradient(-45deg,transparent 75%,#e5e7eb 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0px;">
+            <canvas id="stickerCanvas" width="512" height="512" class="max-w-full max-h-[520px]"></canvas>
+        </div>
+    </section>
+
+    <aside class="bg-white rounded-xl shadow p-5 space-y-5">
+        <div>
+            <label class="block font-semibold mb-2" for="textInput">Text</label>
+            <input id="textInput" type="text" maxlength="40" placeholder="Add sticker text" class="w-full border rounded-lg p-2">
+        </div>
+        <div>
+            <label class="block font-semibold mb-2" for="textColor">Text color</label>
+            <input id="textColor" type="color" value="#ffffff" class="w-full h-10 border rounded-lg p-1">
+        </div>
+        <button id="addText" class="w-full border rounded-lg py-2 hover:bg-gray-50">Add text</button>
+        <div>
+            <span class="block font-semibold mb-2">Decorations</span>
+            <div class="grid grid-cols-4 gap-2" id="decorations">
+                <button data-emoji="⭐" class="border rounded-lg py-2 text-xl">⭐</button>
+                <button data-emoji="❤️" class="border rounded-lg py-2 text-xl">❤️</button>
+                <button data-emoji="✨" class="border rounded-lg py-2 text-xl">✨</button>
+                <button data-emoji="😂" class="border rounded-lg py-2 text-xl">😂</button>
+                <button data-emoji="🔥" class="border rounded-lg py-2 text-xl">🔥</button>
+                <button data-emoji="👍" class="border rounded-lg py-2 text-xl">👍</button>
+                <button data-emoji="🌈" class="border rounded-lg py-2 text-xl">🌈</button>
+                <button data-emoji="🎉" class="border rounded-lg py-2 text-xl">🎉</button>
+            </div>
+        </div>
+        <button id="clearDecorations" class="w-full border border-red-300 text-red-600 rounded-lg py-2 hover:bg-red-50">Clear decorations</button>
+    </aside>
+</div>
+
+<script>
+(() => {
+    const canvas = document.getElementById("stickerCanvas");
+    const ctx = canvas.getContext("2d");
+    const imageInput = document.getElementById("imageInput");
+    const zoom = document.getElementById("zoom");
+    const canvasWrap = document.getElementById("canvasWrap");
+    const source = new Image();
+    let imageLoaded = false;
+    let rotation = 0;
+    let flipX = 1;
+    let flipY = 1;
+    let decorations = [];
+    let dragging = null;
+    let background = "transparent";
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (background === "white") {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        if (imageLoaded) {
+            const scale = Number(zoom.value) / 100;
+            const baseScale = Math.min(canvas.width / source.width, canvas.height / source.height);
+            const width = source.width * baseScale * scale;
+            const height = source.height * baseScale * scale;
+            ctx.save();
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.rotate(rotation * Math.PI / 180);
+            ctx.scale(flipX, flipY);
+            ctx.drawImage(source, -width / 2, -height / 2, width, height);
+            ctx.restore();
+        }
+        decorations.forEach(item => {
+            ctx.save();
+            ctx.translate(item.x, item.y);
+            ctx.font = item.size + "px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            if (item.type === "text") {
+                ctx.lineWidth = 8;
+                ctx.strokeStyle = "#111827";
+                ctx.strokeText(item.text, 0, 0);
+                ctx.fillStyle = item.color;
+                ctx.fillText(item.text, 0, 0);
+            } else {
+                ctx.fillText(item.text, 0, 0);
+            }
+            ctx.restore();
+        });
+    }
+
+    function initialDecoration(text, type) {
+        return {
+            type,
+            text,
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            size: type === "text" ? 54 : 72,
+            color: document.getElementById("textColor").value
+        };
+    }
+
+    imageInput.addEventListener("change", event => {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            source.onload = () => {
+                imageLoaded = true;
+                zoom.value = 100;
+                rotation = 0;
+                flipX = 1;
+                flipY = 1;
+                draw();
+            };
+            source.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    zoom.addEventListener("input", draw);
+    document.getElementById("rotateLeft").addEventListener("click", () => { rotation -= 90; draw(); });
+    document.getElementById("rotateRight").addEventListener("click", () => { rotation += 90; draw(); });
+    document.getElementById("flipHorizontal").addEventListener("click", () => { flipX *= -1; draw(); });
+    document.getElementById("flipVertical").addEventListener("click", () => { flipY *= -1; draw(); });
+
+    document.getElementById("transparentBg").addEventListener("click", () => {
+        background = "transparent";
+        canvasWrap.style.backgroundImage = "linear-gradient(45deg,#e5e7eb 25%,transparent 25%),linear-gradient(-45deg,#e5e7eb 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e5e7eb 75%),linear-gradient(-45deg,transparent 75%,#e5e7eb 75%)";
+        canvasWrap.style.backgroundColor = "transparent";
+        draw();
+    });
+    document.getElementById("whiteBg").addEventListener("click", () => {
+        background = "white";
+        canvasWrap.style.backgroundImage = "none";
+        canvasWrap.style.backgroundColor = "#ffffff";
+        draw();
+    });
+
+    document.getElementById("addText").addEventListener("click", () => {
+        const input = document.getElementById("textInput");
+        if (!input.value.trim()) return;
+        decorations.push(initialDecoration(input.value.trim(), "text"));
+        input.value = "";
+        draw();
+    });
+    document.getElementById("decorations").addEventListener("click", event => {
+        const button = event.target.closest("[data-emoji]");
+        if (!button) return;
+        decorations.push(initialDecoration(button.dataset.emoji, "emoji"));
+        draw();
+    });
+    document.getElementById("clearDecorations").addEventListener("click", () => {
+        decorations = [];
+        draw();
+    });
+
+    function canvasPoint(event) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: (event.clientX - rect.left) * canvas.width / rect.width,
+            y: (event.clientY - rect.top) * canvas.height / rect.height
+        };
+    }
+
+    canvas.addEventListener("pointerdown", event => {
+        const point = canvasPoint(event);
+        for (let i = decorations.length - 1; i >= 0; i--) {
+            const item = decorations[i];
+            if (Math.abs(point.x - item.x) < item.size && Math.abs(point.y - item.y) < item.size / 2) {
+                dragging = { item, offsetX: point.x - item.x, offsetY: point.y - item.y };
+                canvas.setPointerCapture(event.pointerId);
+                break;
+            }
+        }
+    });
+    canvas.addEventListener("pointermove", event => {
+        if (!dragging) return;
+        const point = canvasPoint(event);
+        dragging.item.x = point.x - dragging.offsetX;
+        dragging.item.y = point.y - dragging.offsetY;
+        draw();
+    });
+    canvas.addEventListener("pointerup", () => { dragging = null; });
+
+    document.getElementById("exportPng").addEventListener("click", () => {
+        const link = document.createElement("a");
+        link.download = "sticker.png";
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+    });
+
+    draw();
+})();
+</script>
+{% endblock %}
