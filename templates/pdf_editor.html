@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between gap-4">
+    <div>
+        <a href="/" class="text-sm text-slate-600 hover:text-slate-900">&larr; All tools</a>
+        <h2 class="text-3xl font-bold mt-2">PDF Editor</h2>
+    </div>
+    <button id="downloadPdf" disabled class="bg-slate-600 text-white px-5 py-2 rounded-lg hover:bg-slate-700 disabled:opacity-50">Save PDF</button>
+</div>
+
+<div class="grid lg:grid-cols-[180px_minmax(0,1fr)] gap-6">
+    <aside class="bg-white rounded-xl shadow p-4">
+        <label class="block font-semibold mb-2" for="pdfInput">PDF file</label>
+        <input id="pdfInput" type="file" accept=".pdf,application/pdf" class="w-full border rounded-lg p-2 text-sm">
+        <div id="pageList" class="mt-5 space-y-2 max-h-[600px] overflow-y-auto"></div>
+    </aside>
+
+    <section class="bg-white rounded-xl shadow p-4">
+        <div id="toolbar" class="flex flex-wrap items-center gap-2 border-b pb-4 mb-4">
+            <button data-tool="select" class="tool-button border rounded-lg px-3 py-2 bg-slate-600 text-white">Select</button>
+            <button data-tool="text" class="tool-button border rounded-lg px-3 py-2">Text</button>
+            <button data-tool="pen" class="tool-button border rounded-lg px-3 py-2">Pen</button>
+            <button data-tool="rect" class="tool-button border rounded-lg px-3 py-2">Rectangle</button>
+            <button data-tool="highlight" class="tool-button border rounded-lg px-3 py-2">Highlight</button>
+            <input id="textInput" type="text" value="Text" class="border rounded-lg px-3 py-2 w-28" aria-label="Text to add">
+            <input id="colorInput" type="color" value="#ef4444" class="w-10 h-10 border rounded-lg p-1" aria-label="Annotation color">
+            <button id="rotatePage" disabled class="border rounded-lg px-3 py-2">Rotate</button>
+            <button id="deletePage" disabled class="border border-red-300 text-red-600 rounded-lg px-3 py-2">Delete page</button>
+        </div>
+
+        <div id="canvasWrap" class="relative flex justify-center min-h-[600px] overflow-auto bg-gray-100 rounded-lg p-4">
+            <div id="emptyState" class="self-center text-gray-500">Open a PDF to start editing.</div>
+            <div id="pageView" class="relative hidden">
+                <canvas id="pdfCanvas"></canvas>
+                <canvas id="editCanvas" class="absolute inset-0"></canvas>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script type="module">
+const pdfjsLib = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs");
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+
+const pdfInput = document.getElementById("pdfInput");
+const pdfCanvas = document.getElementById("pdfCanvas");
+const editCanvas = document.getElementById("editCanvas");
+const pdfContext = pdfCanvas.getContext("2d");
+const editContext = editCanvas.getContext("2d");
+const pageView = document.getElementById("pageView");
+const emptyState = document.getElementById("emptyState");
+const pageList = document.getElementById("pageList");
+const downloadPdf = document.getElementById("downloadPdf");
+const rotatePage = document.getElementById("rotatePage");
+const deletePage = document.getElementById("deletePage");
+
+let pdfDocument = null;
+let sourceFile = null;
+let currentPage = 0;
+let activeTool = "select";
+let pageEdits = [];
+let deletedPages = new Set();
+let pageRotations = [];
+let dragStart = null;
+let penPoints = null;
+
+function setTool(tool) {
+    activeTool = tool;
+    document.querySelectorAll(".tool-button").forEach(button => {
+        const selected = button.dataset.tool === tool;
+        button.classList.toggle("bg-slate-600", selected);
+        button.classList.toggle("text-white", selected);
+    });
+}
+
+document.querySelectorAll(".tool-button").forEach(button => {
+    button.addEventListener("click", () => setTool(button.dataset.tool));
+});
+
+function canvasPoint(event) {
+    const rect = editCanvas.getBoundingClientRect();
+    return {
+        x: (event.clientX - rect.left) * editCanvas.width / rect.width,
+        y: (event.clientY - rect.top) * editCanvas.height / rect.height
+    };
+}
+
+function ensureEditState(index) {
+    if (!pageEdits[index]) {
+        pageEdits[index] = { index, annotations: [], rotation: 0 };
+    }
+    if (!pageRotations[index]) pageRotations[index] = 0;
+    return pageEdits[index];
+}
+
+function redrawAnnotations() {
+    editContext.clearRect(0, 0, editCanvas.width, editCanvas.height);
+    const state = pageEdits[currentPage];
+    if (!state) return;
+    state.annotations.forEach(annotation => {
+        editContext.save();
+        editContext.strokeStyle = annotation.color;
+        editContext.fillStyle = annotation.color;
+        editContext.lineWidth = annotation.width || 3;
+        editContext.lineCap = "round";
+        editContext.lineJoin = "round";
+        if (annotation.type === "text") {
+            editContext.font = `${annotation.size}px Arial`;
+            editContext.fillText(annotation.text, annotation.x, annotation.y);
+        } else if (annotation.type === "rect") {
+            editContext.strokeRect(
+                annotation.x1,
+                annotation.y1,
+                annotation.x2 - annotation.x1,
+                annotation.y2 - annotation.y1
+            );
+        } else if (annotation.type === "highlight") {
+            editContext.globalAlpha = 0.45;
+            editContext.fillRect(
+                annotation.x1,
+                annotation.y1,
+                annotation.x2 - annotation.x1,
+                annotation.y2 - annotation.y1
+            );
+        } else if (annotation.type === "pen" && annotation.points.length > 1) {
+            editContext.beginPath();
+            annotation.points.forEach((point, index) => {
+                if (index === 0) editContext.moveTo(point.x, point.y);
+                else editContext.lineTo(point.x, point.y);
+            });
+            editContext.stroke();
+        }
+        editContext.restore();
+    });
+}
+
+async function renderPage(index) {
+    if (!pdfDocument || deletedPages.has(index)) return;
+    currentPage = index;
+    const page = await pdfDocument.getPage(index + 1);
+    const viewport = page.getViewport({ scale: 1.25, rotation: pageRotations[index] || 0 });
+    const ratio = Math.min(1.4, 900 / viewport.width);
+    const finalViewport = page.getViewport({ scale: 1.25 * ratio, rotation: pageRotations[index] || 0 });
+
+    pdfCanvas.width = finalViewport.width;
+    pdfCanvas.height = finalViewport.height;
+    editCanvas.width = finalViewport.width;
+    editCanvas.height = finalViewport.height;
+    await page.render({ canvasContext: pdfContext, viewport: finalViewport }).promise;
+    pageView.classList.remove("hidden");
+    emptyState.classList.add("hidden");
+    ensureEditState(index);
+    redrawAnnotations();
+
+    document.querySelectorAll(".page-button").forEach((button, buttonIndex) => {
+        button.classList.toggle("ring-2", buttonIndex === index);
+        button.classList.toggle("ring-slate-600", buttonIndex === index);
+    });
+}
+
+async function buildPageList() {
+    pageList.innerHTML = "";
+    for (let index = 0; index < pdfDocument.numPages; index++) {
+        if (deletedPages.has(index)) continue;
+        const page = await pdfDocument.getPage(index + 1);
+        const viewport = page.getViewport({ scale: 0.16 });
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "page-button block w-full border rounded-lg p-2 bg-white hover:bg-gray-50";
+        const canvas = document.createElement("canvas");
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+        const label = document.createElement("div");
+        label.className = "text-xs mt-1";
+        label.textContent = `Page ${index + 1}`;
+        button.append(canvas, label);
+        button.addEventListener("click", () => renderPage(index));
+        pageList.appendChild(button);
+    }
+}
+
+pdfInput.addEventListener("change", async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    sourceFile = file;
+    const data = await file.arrayBuffer();
+    pdfDocument = await pdfjsLib.getDocument({ data }).promise;
+    pageEdits = [];
+    deletedPages = new Set();
+    pageRotations = [];
+    await buildPageList();
+    await renderPage(0);
+    downloadPdf.disabled = false;
+    rotatePage.disabled = false;
+    deletePage.disabled = false;
+});
+
+editCanvas.addEventListener("pointerdown", event => {
+    if (!pdfDocument || deletedPages.has(currentPage)) return;
+    const point = canvasPoint(event);
+    const state = ensureEditState(currentPage);
+    const color = document.getElementById("colorInput").value;
+
+    if (activeTool === "text") {
+        const text = document.getElementById("textInput").value.trim();
+        if (text) {
+            state.annotations.push({
+                type: "text",
+                text,
+                x: point.x,
+                y: point.y,
+                size: 18,
+                color,
+                canvasWidth: editCanvas.width,
+                canvasHeight: editCanvas.height
+            });
+            redrawAnnotations();
+        }
+        return;
+    }
+    if (activeTool === "pen") {
+        penPoints = [{ x: point.x, y: point.y }];
+        editCanvas.setPointerCapture(event.pointerId);
+    } else if (activeTool === "rect" || activeTool === "highlight") {
+        dragStart = point;
+        editCanvas.setPointerCapture(event.pointerId);
+    }
+});
+
+editCanvas.addEventListener("pointermove", event => {
+    if (activeTool === "pen" && penPoints) {
+        penPoints.push(canvasPoint(event));
+        redrawAnnotations();
+        editContext.save();
+        editContext.strokeStyle = document.getElementById("colorInput").value;
+        editContext.lineWidth = 3;
+        editContext.beginPath();
+        penPoints.forEach((point, index) => {
+            if (index === 0) editContext.moveTo(point.x, point.y);
+            else editContext.lineTo(point.x, point.y);
+        });
+        editContext.stroke();
+        editContext.restore();
+    } else if (dragStart) {
+        const point = canvasPoint(event);
+        redrawAnnotations();
+        editContext.save();
+        editContext.strokeStyle = document.getElementById("colorInput").value;
+        editContext.fillStyle = document.getElementById("colorInput").value;
+        editContext.lineWidth = 3;
+        if (activeTool === "highlight") {
+            editContext.globalAlpha = 0.45;
+            editContext.fillRect(dragStart.x, dragStart.y, point.x - dragStart.x, point.y - dragStart.y);
+        } else {
+            editContext.strokeRect(dragStart.x, dragStart.y, point.x - dragStart.x, point.y - dragStart.y);
+        }
+        editContext.restore();
+    }
+});
+
+editCanvas.addEventListener("pointerup", event => {
+    const state = ensureEditState(currentPage);
+    if (activeTool === "pen" && penPoints) {
+        if (penPoints.length > 1) {
+            state.annotations.push({
+                type: "pen",
+                points: penPoints,
+                width: 3,
+                color: document.getElementById("colorInput").value,
+                canvasWidth: editCanvas.width,
+                canvasHeight: editCanvas.height
+            });
+        }
+        penPoints = null;
+    } else if (dragStart) {
+        const point = canvasPoint(event);
+        state.annotations.push({
+            type: activeTool,
+            x1: Math.min(dragStart.x, point.x),
+            y1: Math.min(dragStart.y, point.y),
+            x2: Math.max(dragStart.x, point.x),
+            y2: Math.max(dragStart.y, point.y),
+            width: 3,
+            color: document.getElementById("colorInput").value,
+            canvasWidth: editCanvas.width,
+            canvasHeight: editCanvas.height
+        });
+        dragStart = null;
+    }
+    redrawAnnotations();
+});
+
+rotatePage.addEventListener("click", () => {
+    if (!pdfDocument) return;
+    pageRotations[currentPage] = ((pageRotations[currentPage] || 0) + 90) % 360;
+    ensureEditState(currentPage).rotation = pageRotations[currentPage];
+    renderPage(currentPage);
+});
+
+deletePage.addEventListener("click", () => {
+    if (!pdfDocument) return;
+    deletedPages.add(currentPage);
+    let nextPage = currentPage;
+    while (deletedPages.has(nextPage) && nextPage < pdfDocument.numPages) nextPage++;
+    if (nextPage >= pdfDocument.numPages) {
+        nextPage = currentPage - 1;
+        while (deletedPages.has(nextPage) && nextPage >= 0) nextPage--;
+    }
+    buildPageList();
+    if (nextPage >= 0) renderPage(nextPage);
+    else {
+        pageView.classList.add("hidden");
+        emptyState.textContent = "All pages were deleted.";
+        emptyState.classList.remove("hidden");
+    }
+});
+
+downloadPdf.addEventListener("click", async () => {
+    if (!sourceFile) return;
+    downloadPdf.disabled = true;
+    downloadPdf.textContent = "Saving...";
+    const edits = {
+        pages: pageEdits.filter(Boolean),
+        delete: Array.from(deletedPages)
+    };
+    const form = new FormData();
+    form.append("file", sourceFile);
+    form.append("edits", JSON.stringify(edits));
+    try {
+        const response = await fetch("/save-pdf", { method: "POST", body: form });
+        if (!response.ok) throw new Error(await response.text());
+        const blob = await response.blob();
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "edited.pdf";
+        link.click();
+        URL.revokeObjectURL(link.href);
+    } catch (error) {
+        alert(error.message);
+    } finally {
+        downloadPdf.disabled = false;
+        downloadPdf.textContent = "Save PDF";
+    }
+});
+</script>
+{% endblock %}

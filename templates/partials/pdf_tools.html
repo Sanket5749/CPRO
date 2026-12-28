@@ -1,5 +1,12 @@
 {% from "macros/forms.html" import upload_card %}
 
+<div class="bg-white rounded-xl shadow p-6">
+    <h2 class="text-xl font-bold">PDF Editor</h2>
+    <p class="text-gray-500 mt-2">Add text and drawings, highlight areas, rotate or delete pages, and download.</p>
+    <a href="/pdf-editor" class="block w-full text-center bg-slate-600 text-white py-2 rounded-lg mt-5 hover:bg-slate-700">
+        Open Editor
+    </a>
+</div>
 {{ upload_card("PDF → TXT", "Extract text from a PDF document.", "/pdf-to-text", ".pdf") }}
 {{ upload_card("PDF → HTML", "Convert PDF pages into an HTML document.", "/pdf-to-html", ".pdf") }}
 {{ upload_card("PDF → PPTX", "Create a slide deck with one PDF page per slide.", "/pdf-to-pptx", ".pdf") }}
