@@ -1,0 +1,19 @@
+{% macro upload_card(title, description, action, accept, input_name="file", multiple=False, button_text="Convert") %}
+<div class="bg-white rounded-xl shadow p-6">
+    <h2 class="text-xl font-bold">{{ title }}</h2>
+    <p class="text-gray-500 mt-2">{{ description }}</p>
+    <form action="{{ action }}" method="POST" enctype="multipart/form-data" class="mt-5">
+        <input
+            type="file"
+            name="{{ input_name }}"
+            accept="{{ accept }}"
+            {% if multiple %}multiple{% endif %}
+            required
+            class="w-full border rounded-lg p-2"
+        >
+        <button class="w-full bg-slate-600 text-white py-2 rounded-lg mt-4 hover:bg-slate-700">
+            {{ button_text }}
+        </button>
+    </form>
+</div>
+{% endmacro %}

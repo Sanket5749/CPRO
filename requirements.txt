@@ -7,3 +7,5 @@ pdf2docx
 python-docx
 python-pptx
 reportlab
+openpyxl
+imageio-ffmpeg
