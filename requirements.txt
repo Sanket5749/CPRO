@@ -3,3 +3,7 @@ pypdf
 Pillow
 PyMuPDF
 gunicorn
+pdf2docx
+python-docx
+python-pptx
+reportlab

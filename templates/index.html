@@ -306,6 +306,86 @@
                 </form>
 
             </div>
+
+            <!-- TXT to PDF -->
+            <div class="bg-white rounded-xl shadow p-6">
+                <h2 class="text-xl font-bold">TXT → PDF</h2>
+                <p class="text-gray-500 mt-2">Convert a plain text document into PDF.</p>
+                <form action="/txt-to-pdf" method="POST" enctype="multipart/form-data" class="mt-5">
+                    <input type="file" name="file" accept=".txt,text/plain" required class="w-full border rounded-lg p-2">
+                    <button class="w-full bg-slate-600 text-white py-2 rounded-lg mt-4 hover:bg-slate-700">Convert</button>
+                </form>
+            </div>
+
+            <!-- PDF to TXT -->
+            <div class="bg-white rounded-xl shadow p-6">
+                <h2 class="text-xl font-bold">PDF → TXT</h2>
+                <p class="text-gray-500 mt-2">Extract text from a PDF document.</p>
+                <form action="/pdf-to-text" method="POST" enctype="multipart/form-data" class="mt-5">
+                    <input type="file" name="file" accept=".pdf" required class="w-full border rounded-lg p-2">
+                    <button class="w-full bg-slate-600 text-white py-2 rounded-lg mt-4 hover:bg-slate-700">Convert</button>
+                </form>
+            </div>
+
+            <!-- DOCX to TXT -->
+            <div class="bg-white rounded-xl shadow p-6">
+                <h2 class="text-xl font-bold">DOCX → TXT</h2>
+                <p class="text-gray-500 mt-2">Extract text from a Word document.</p>
+                <form action="/docx-to-text" method="POST" enctype="multipart/form-data" class="mt-5">
+                    <input type="file" name="file" accept=".docx" required class="w-full border rounded-lg p-2">
+                    <button class="w-full bg-slate-600 text-white py-2 rounded-lg mt-4 hover:bg-slate-700">Convert</button>
+                </form>
+            </div>
+
+            <!-- TXT to DOCX -->
+            <div class="bg-white rounded-xl shadow p-6">
+                <h2 class="text-xl font-bold">TXT → DOCX</h2>
+                <p class="text-gray-500 mt-2">Convert plain text into a Word document.</p>
+                <form action="/txt-to-docx" method="POST" enctype="multipart/form-data" class="mt-5">
+                    <input type="file" name="file" accept=".txt,text/plain" required class="w-full border rounded-lg p-2">
+                    <button class="w-full bg-slate-600 text-white py-2 rounded-lg mt-4 hover:bg-slate-700">Convert</button>
+                </form>
+            </div>
+
+            <!-- PDF to HTML -->
+            <div class="bg-white rounded-xl shadow p-6">
+                <h2 class="text-xl font-bold">PDF → HTML</h2>
+                <p class="text-gray-500 mt-2">Convert PDF pages into an HTML document.</p>
+                <form action="/pdf-to-html" method="POST" enctype="multipart/form-data" class="mt-5">
+                    <input type="file" name="file" accept=".pdf" required class="w-full border rounded-lg p-2">
+                    <button class="w-full bg-slate-600 text-white py-2 rounded-lg mt-4 hover:bg-slate-700">Convert</button>
+                </form>
+            </div>
+
+            <!-- HTML to PDF -->
+            <div class="bg-white rounded-xl shadow p-6">
+                <h2 class="text-xl font-bold">HTML → PDF</h2>
+                <p class="text-gray-500 mt-2">Render an HTML document as PDF.</p>
+                <form action="/html-to-pdf" method="POST" enctype="multipart/form-data" class="mt-5">
+                    <input type="file" name="file" accept=".html,.htm,text/html" required class="w-full border rounded-lg p-2">
+                    <button class="w-full bg-slate-600 text-white py-2 rounded-lg mt-4 hover:bg-slate-700">Convert</button>
+                </form>
+            </div>
+
+            <!-- PPTX to PDF -->
+            <div class="bg-white rounded-xl shadow p-6">
+                <h2 class="text-xl font-bold">PPTX → PDF</h2>
+                <p class="text-gray-500 mt-2">Convert a PowerPoint presentation into PDF.</p>
+                <form action="/pptx-to-pdf" method="POST" enctype="multipart/form-data" class="mt-5">
+                    <input type="file" name="file" accept=".pptx" required class="w-full border rounded-lg p-2">
+                    <button class="w-full bg-slate-600 text-white py-2 rounded-lg mt-4 hover:bg-slate-700">Convert</button>
+                </form>
+            </div>
+
+            <!-- PDF to PPTX -->
+            <div class="bg-white rounded-xl shadow p-6">
+                <h2 class="text-xl font-bold">PDF → PPTX</h2>
+                <p class="text-gray-500 mt-2">Create a slide deck with one PDF page per slide.</p>
+                <form action="/pdf-to-pptx" method="POST" enctype="multipart/form-data" class="mt-5">
+                    <input type="file" name="file" accept=".pdf" required class="w-full border rounded-lg p-2">
+                    <button class="w-full bg-slate-600 text-white py-2 rounded-lg mt-4 hover:bg-slate-700">Convert</button>
+                </form>
+            </div>
         </div>
 
     </main>
