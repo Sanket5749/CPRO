@@ -1,9 +1,8 @@
 Flask
 pypdf
 Pillow
-PyMuPDF
+PyMuPDF<2
 gunicorn
-pdf2docx
 python-docx
 python-pptx
 reportlab

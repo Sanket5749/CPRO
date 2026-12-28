@@ -6,6 +6,7 @@ import tempfile
 from html.parser import HTMLParser
 from xml.sax.saxutils import escape
 
+import pymupdf
 from docx import Document
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
@@ -17,6 +18,39 @@ from reportlab.pdfgen import canvas
 from reportlab.platypus import (
     PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
 )
+
+
+def make_text_only_docx_from_pdf(pdf_data):
+    pdf = pymupdf.open(stream=pdf_data, filetype="pdf")
+    try:
+        page_texts = [page.get_text("text").strip() for page in pdf]
+    finally:
+        pdf.close()
+
+    if not any(page_texts):
+        raise ValueError("This PDF has no selectable text. Scanned PDFs require OCR.")
+
+    document = Document()
+    has_content = False
+
+    for page_text in page_texts:
+        if not page_text:
+            continue
+        if has_content:
+            document.add_page_break()
+
+        paragraph = document.add_paragraph()
+        lines = page_text.splitlines()
+        for line_number, line in enumerate(lines):
+            if line_number:
+                paragraph.add_run().add_break()
+            paragraph.add_run(line)
+        has_content = True
+
+    output = io.BytesIO()
+    document.save(output)
+    output.seek(0)
+    return output
 
 
 def libreoffice_command():

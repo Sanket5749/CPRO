@@ -1,11 +1,10 @@
 import io
-import os
-import tempfile
 import zipfile
 
 import pymupdf
 from flask import Blueprint, request, send_file
 from PIL import Image
+from converters import make_text_only_docx_from_pdf
 from pptx import Presentation
 from pptx.util import Inches
 from pypdf import PdfReader, PdfWriter
@@ -226,57 +225,8 @@ def pdf_to_docx():
     if not file:
         return "No PDF file selected", 400
 
-    pdf_path = None
-    docx_path = None
-
     try:
-
-        # ----------------------------------------------------
-        # pdf2docx requires file paths
-        # ----------------------------------------------------
-
-        pdf_temp = tempfile.NamedTemporaryFile(
-            suffix=".pdf",
-            delete=False
-        )
-
-        pdf_path = pdf_temp.name
-
-        file.save(pdf_path)
-
-        pdf_temp.close()
-
-        # Create temporary DOCX
-        docx_fd, docx_path = tempfile.mkstemp(
-            suffix=".docx"
-        )
-
-        os.close(docx_fd)
-
-        # ----------------------------------------------------
-        # Convert
-        # ----------------------------------------------------
-
-        from pdf2docx import Converter
-
-        converter = Converter(pdf_path)
-
-        converter.convert(docx_path)
-
-        converter.close()
-
-        # ----------------------------------------------------
-        # Read DOCX into memory
-        # ----------------------------------------------------
-
-        with open(docx_path, "rb") as f:
-
-            output = io.BytesIO(
-                f.read()
-            )
-
-        output.seek(0)
-
+        output = make_text_only_docx_from_pdf(file.read())
         return send_file(
             output,
             as_attachment=True,
@@ -286,21 +236,10 @@ def pdf_to_docx():
                 "officedocument.wordprocessingml.document"
             )
         )
-
-    except Exception as e:
-
-        return f"Error converting PDF to DOCX: {e}", 500
-
-    finally:
-
-        # Always delete temporary files
-        if pdf_path and os.path.exists(pdf_path):
-
-            os.remove(pdf_path)
-
-        if docx_path and os.path.exists(docx_path):
-
-            os.remove(docx_path)
+    except ValueError as error:
+        return str(error), 422
+    except Exception as error:
+        return f"Error converting PDF to DOCX: {error}", 500
 
 
 @bp.route("/pdf-to-text", methods=["POST"])
